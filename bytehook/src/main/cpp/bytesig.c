@@ -69,7 +69,9 @@ typedef int (*bytesig_sigprocmask_t)(int, const sigset_t *, sigset_t *);
 static void *bytesig_sigaction;    // point to libc's sigaction64() or libc's sigaction()
 static void *bytesig_sigprocmask;  // point to libc's sigprocmask() or libc's sigprocmask64()
 
-__attribute__((constructor)) static void bytesig_ctor(void) {
+static pthread_once_t bytesig_ctor_once = PTHREAD_ONCE_INIT;
+
+static void bytesig_ctor_impl(void) {
   void *libc = dlopen("libc.so", RTLD_LOCAL);
   if (__predict_false(NULL == libc)) return;
 
@@ -89,6 +91,10 @@ __attribute__((constructor)) static void bytesig_ctor(void) {
 
 end:
   dlclose(libc);
+}
+
+__attribute__((constructor)) static void bytesig_ctor(void) {
+  pthread_once(&bytesig_ctor_once, bytesig_ctor_impl);
 }
 
 #define BYTESIG_PROTECTED_THREADS_MAX 256
@@ -189,6 +195,7 @@ static void bytesig_handler(int signum, siginfo_t *siginfo, void *context) {
 int bytesig_init(int signum) {
   if (__predict_false(signum <= 0 || signum >= __SIGRTMIN || signum == SIGKILL || signum == SIGSTOP))
     return -1;
+  pthread_once(&bytesig_ctor_once, bytesig_ctor_impl);
   if (__predict_false(BYTESIG_STATUS_UNAVAILABLE == bytesig_status)) return -1;
   if (__predict_false(NULL != bytesig_signal_array[signum])) return -1;
 

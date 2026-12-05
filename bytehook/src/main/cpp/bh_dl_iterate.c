@@ -78,7 +78,7 @@ static int bh_dl_find_from_auxv(unsigned long type, const char *pathname, struct
   if (0 == val) return -1;
 
   // get base
-  uintptr_t base = (AT_PHDR == type ? (val & (~0xffful)) : val);
+  uintptr_t base = (AT_PHDR == type ? bh_util_page_start(val) : val);
   if (0 != memcmp((void *)base, ELFMAG, SELFMAG)) return -1;
 
   // get ELF info
