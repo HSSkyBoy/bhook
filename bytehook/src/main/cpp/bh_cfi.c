@@ -26,6 +26,7 @@
 #if defined(__aarch64__)
 
 #include <dlfcn.h>
+#include <pthread.h>
 #include <stdlib.h>
 #include <sys/mman.h>
 #include <unistd.h>
@@ -40,8 +41,9 @@
 
 static void *bh_cfi_slowpath = NULL;
 static void *bh_cfi_slowpath_diag = NULL;
+static pthread_once_t bh_cfi_ctor_once = PTHREAD_ONCE_INIT;
 
-__attribute__((constructor)) static void bh_cfi_ctor(void) {
+static void bh_cfi_ctor_impl(void) {
   void *handle = dlopen(BH_CFI_LIB_DL, RTLD_NOW);
   if (NULL != handle) {
     bh_cfi_slowpath = dlsym(handle, BH_CFI_SLOWPATH);
@@ -50,9 +52,14 @@ __attribute__((constructor)) static void bh_cfi_ctor(void) {
   }
 }
 
+__attribute__((constructor)) static void bh_cfi_ctor(void) {
+  pthread_once(&bh_cfi_ctor_once, bh_cfi_ctor_impl);
+}
+
 int bh_cfi_disable_slowpath(void) {
   if (bh_util_get_api_level() < __ANDROID_API_O__) return 0;
 
+  pthread_once(&bh_cfi_ctor_once, bh_cfi_ctor_impl);
   if (NULL == bh_cfi_slowpath || NULL == bh_cfi_slowpath_diag) return -1;
 
   void *start = bh_cfi_slowpath <= bh_cfi_slowpath_diag ? bh_cfi_slowpath : bh_cfi_slowpath_diag;

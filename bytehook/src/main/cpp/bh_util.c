@@ -46,19 +46,24 @@
 static size_t bh_util_page_size = 0;
 
 __attribute__((constructor)) static void bh_util_ctor(void) {
-  bh_util_page_size = (size_t)getpagesize();
+  __atomic_store_n(&bh_util_page_size, (size_t)getpagesize(), __ATOMIC_RELAXED);
 }
 
 size_t bh_util_get_page_size(void) {
-  return bh_util_page_size;
+  size_t page_size = __atomic_load_n(&bh_util_page_size, __ATOMIC_RELAXED);
+  if (__predict_false(0 == page_size)) {
+    page_size = (size_t)getpagesize();
+    __atomic_store_n(&bh_util_page_size, page_size, __ATOMIC_RELAXED);
+  }
+  return page_size;
 }
 
 uintptr_t bh_util_page_start(uintptr_t x) {
-  return x & ~(bh_util_page_size - 1);
+  return x & ~(bh_util_get_page_size() - 1);
 }
 
 uintptr_t bh_util_page_end(uintptr_t x) {
-  return bh_util_page_start(x + bh_util_page_size - 1);
+  return bh_util_page_start(x + bh_util_get_page_size() - 1);
 }
 
 int bh_util_set_addr_protect(void *addr, int prot) {

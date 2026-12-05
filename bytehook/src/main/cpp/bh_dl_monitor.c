@@ -423,7 +423,9 @@ static int bh_dl_monitor_proxy_loader_dlclose(void *handle) {
 }
 
 static bool bh_dl_monitor_need_to_hook_dlclose(void) {
-#if defined(__aarch64__)
+#if defined(BH_NO_SHADOWHOOK)
+  return true;
+#elif defined(__aarch64__)
   return false;
 #elif defined(__arm__)
 #if __ANDROID_API__ >= __ANDROID_API_L__
